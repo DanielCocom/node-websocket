@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Prueba Híbrida (REST + WS)</title>
+    <style>
+        body { font-family: sans-serif; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 20px; }
+        div { border: 1px solid #ccc; padding: 10px; border-radius: 5px; }
+        #chat { height: 300px; overflow-y: scroll; background: #f9f9f9; }
+        #chat p { margin: 5px 0; padding: 5px; border-bottom: 1px solid #eee; }
+        #chat p strong { color: #007bff; }
+        #ws-status { font-weight: bold; }
+        form { display: flex; flex-direction: column; gap: 10px; }
+    </style>
+</head>
+<body>
+
+    <div>
+        <h2>Formulario (API REST)</h2>
+        <form id="form-rest">
+            <input type="text" id="usuario" placeholder="Tu nombre" value="Usuario1" required>
+            <input type="text" id="texto" placeholder="Tu mensaje" required>
+            <button type="submit">Enviar (vía POST a /api/mensajes)</button>
+        </form>
+    </div>
+
+    <div>
+        <h2>Chat en Tiempo Real (WebSocket)</h2>
+        <p>Estado de WebSocket: <span id="ws-status">Conectando...</span></p>
+        <div id="chat"></div>
+    </div>
+
+    <script>
+        // --- Configuración ---
+        const chatBox = document.getElementById('chat');
+        const wsStatus = document.getElementById('ws-status');
+        const formRest = document.getElementById('form-rest');
+        const usuarioInput = document.getElementById('usuario');
+        const textoInput = document.getElementById('texto');
+
+        // --- Lógica del WebSocket ---
+        // 1. Conectar al servidor de WebSocket (ws://)
+        const socket = new WebSocket(`ws://${window.location.host}`);
+
+        // 2. Evento 'open': Se dispara cuando la conexión es exitosa
+        socket.onopen = () => {
+            console.log('WebSocket Conectado');
+            wsStatus.textContent = 'Conectado';
+            wsStatus.style.color = 'green';
+        };
+
+        // 3. Evento 'message': Se dispara cuando recibimos un mensaje DEL SERVIDOR
+        socket.onmessage = (event) => {
+            const mensaje = JSON.parse(event.data);
+            
+            if (mensaje.tipo === 'nuevo_mensaje') {
+                agregarMensaje(mensaje.data);
+            } else if (mensaje.tipo === 'historial') {
+                mensaje.data.forEach(agregarMensaje);
+            }
+        };
+
+        // 4. Evento 'close': Se dispara si la conexión se cierra
+        socket.onclose = () => {
+            console.log('WebSocket Desconectado');
+            wsStatus.textContent = 'Desconectado';
+            wsStatus.style.color = 'red';
+        };
+
+        // 5. Evento 'error': Manejo de errores
+        socket.onerror = (error) => {
+            console.error('Error de WebSocket:', error);
+            wsStatus.textContent = 'Error';
+            wsStatus.style.color = 'red';
+        };
+
+
+        // --- Lógica del Formulario REST ---
+        formRest.addEventListener('submit', async (e) => {
+            e.preventDefault(); // Evita que la página se recargue
+
+            const mensaje = {
+                usuario: usuarioInput.value,
+                texto: textoInput.value
+            };
+
+            try {
+                // 1. Hacemos la llamada POST a la API REST
+                const response = await fetch('/api/mensajes', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(mensaje)
+                });
+
+                if (response.ok) {
+                    // El mensaje se envió por REST.
+                    // El servidor AHORA lo transmitirá por WebSocket a todos.
+                    // No necesitamos hacer nada más aquí.
+                    textoInput.value = ''; // Limpiar el input
+                } else {
+                    console.error('Error al enviar mensaje por REST');
+                }
+
+            } catch (error) {
+                console.error('Error de red:', error);
+            }
+        });
+
+        // --- Función de Ayuda ---
+        function agregarMensaje(msg) {
+            const p = document.createElement('p');
+            p.innerHTML = `<strong>${msg.usuario}:</strong> ${msg.texto}`;
+            chatBox.appendChild(p);
+            // Hacer scroll hacia el final
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+    </script>
+</body>
+</html>
