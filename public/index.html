@@ -41,7 +41,7 @@
 
         // --- Lógica del WebSocket ---
         // 1. Conectar al servidor de WebSocket (ws://)
-        const socket = new WebSocket(`ws://${window.location.host}`);
+        const socket = new WebSocket(`wss://${window.location.host}`);
 
         // 2. Evento 'open': Se dispara cuando la conexión es exitosa
         socket.onopen = () => {
